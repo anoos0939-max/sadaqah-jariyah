@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الصدقة الجارية</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; text-align: center; }
+    .dua {
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+      margin: 0 0 20px;
+      font-size: 1.02rem;
+    }
+    .controls { display: grid; gap: 10px; margin-bottom: 18px; }
+    input, select {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.96rem;
+    }
+    .counter-box {
+      text-align: center;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .count { font-size: 2.6rem; font-weight: 700; color: var(--accent); }
+    .label { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    button.tasbeeh {
+      width: 100%;
+      padding: 15px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #06281e;
+      font-size: 1.15rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.tasbeeh:hover { background: var(--accent-hover); }
+    .status { text-align: center; font-size: 0.85rem; color: var(--muted); margin-top: 10px; min-height: 20px; }
+    footer { margin-top: 18px; text-align: center; color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>الصدقة الجارية</h1>
+    <p id="duaText" class="dua">اللهم اجعل هذا العمل صدقةً جاريةً عن أموات المسلمين واغفر لهم وارحمهم.</p>
+
+    <div class="controls">
+      <input id="recipientName" type="text" placeholder="اسم المهدى إليه (اختياري - الافتراضي عام)" />
+      <select id="genderSelect">
+        <option value="general">عام (أموات المسلمين)</option>
+        <option value="male">مذكر (له / يرحمه)</option>
+        <option value="female">مؤنث (لها / يرحمها)</option>
+      </select>
+      <select id="dhikrSelect">
+        <option value="subhanallah">سبحان الله</option>
+        <option value="alhamdulillah">الحمد لله</option>
+        <option value="allahu_akbar">الله أكبر</option>
+        <option value="istighfar">أستغفر الله العظيم</option>
+      </select>
+    </div>
+
+    <div class="counter-box">
+      <div id="totalCount" class="count">0</div>
+      <div class="label">إجمالي التسبيحات المسجلة</div>
+    </div>
+
+    <button id="tasbeehBtn" class="tasbeeh" type="button">سبّح الآن (+1)</button>
+    <div id="statusMsg" class="status"></div>
+  </main>
+
+  <footer>تصميم وتطوير: Anas Dali</footer>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getFirestore, doc, onSnapshot, runTransaction, increment
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDzo5g_Pns2BEXo6hzoANo9pE0GTdNM1YY",
+      authDomain: "sadaqah-jariyah-fcdd3.firebaseapp.com",
+      projectId: "sadaqah-jariyah-fcdd3",
+      storageBucket: "sadaqah-jariyah-fcdd3.firebasestorage.app",
+      messagingSenderId: "129391085473",
+      appId: "1:129391085473:web:e3ce12472406b42195ede0",
+      measurementId: "G-5XGF6XQ563"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const recipientInput = document.getElementById("recipientName");
+    const genderSelect = document.getElementById("genderSelect");
+    const dhikrSelect = document.getElementById("dhikrSelect");
+    const duaText = document.getElementById("duaText");
+    const totalCountEl = document.getElementById("totalCount");
+    const tasbeehBtn = document.getElementById("tasbeehBtn");
+    const statusMsg = document.getElementById("statusMsg");
+
+    function updateDua() {
+      const name = recipientInput.value.trim();
+      const gender = genderSelect.value;
+      if (!name || gender === "general") {
+        duaText.textContent = "اللهم اجعل هذا العمل صدقةً جاريةً عن أموات المسلمين واغفر لهم وارحمهم.";
+        return;
+      }
+      if (gender === "female") {
+        duaText.textContent = `اللهم اجعل هذا العمل صدقةً جاريةً عن ${name}، واغفر لها وارحمها وأسكنها فسيح جناتك.`;
+      } else {
+        duaText.textContent = `اللهم اجعل هذا العمل صدقةً جاريةً عن ${name}، واغفر له وارحمه وأسكنه فسيح جناتك.`;
+      }
+    }
+
+    recipientInput.addEventListener("input", updateDua);
+    genderSelect.addEventListener("change", updateDua);
+
+    const totalDocRef = doc(db, "stats", "total");
+    onSnapshot(totalDocRef, (snap) => {
+      const data = snap.exists() ? snap.data() : {};
+      totalCountEl.textContent = Number(data.count || 0).toLocaleString("ar");
+    });
+
+    tasbeehBtn.addEventListener("click", async () => {
+      tasbeehBtn.disabled = true;
+      statusMsg.textContent = "جاري تسجيل التسبيحة...";
+      const dhikrKey = dhikrSelect.value;
+      const dhikrDocRef = doc(db, "stats", dhikrKey);
+
+      try {
+        await runTransaction(db, async (tx) => {
+          const totalSnap = await tx.get(totalDocRef);
+          const currentTotal = totalSnap.exists() ? Number(totalSnap.data().count || 0) : 0;
+          tx.set(totalDocRef, { count: currentTotal + 1 }, { merge: true });
+
+          const dhikrSnap = await tx.get(dhikrDocRef);
+          const currentDhikr = dhikrSnap.exists() ? Number(dhikrSnap.data().count || 0) : 0;
+          tx.set(dhikrDocRef, { count: currentDhikr + 1, label: dhikrKey }, { merge: true });
+        });
+        statusMsg.textContent = "تمت الإضافة بنجاح.";
+      } catch (err) {
+        statusMsg.textContent = "تعذر الحفظ؛ تحقق من قواعد Firestore والاتصال.";
+      } finally {
+        tasbeehBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة الصدقة الجارية</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .panel {
+      width: 100%;
+      max-width: 520px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 16px; font-size: 1.4rem; }
+    .field { margin-bottom: 12px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0b1120;
+      color: #f8fafc;
+      box-sizing: border-box;
+    }
+    button {
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: #10b981;
+      color: #052e16;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; color: #f8fafc; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .hidden { display: none; }
+    .msg { color: #fca5a5; font-size: 0.9rem; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <section class="panel">
+    <h1>لوحة الإدارة — الصدقة الجارية</h1>
+
+    <div id="loginBox">
+      <div class="field">
+        <input id="emailInput" type="email" placeholder="بريد المدير (المسجل في Authentication)" />
+      </div>
+      <div class="field">
+        <input id="passwordInput" type="password" placeholder="كلمة المرور" />
+      </div>
+      <button id="loginBtn" type="button">تسجيل الدخول</button>
+      <div id="loginMsg" class="msg"></div>
+    </div>
+
+    <div id="dashboardBox" class="hidden">
+      <div class="row"><strong>الإجمالي العام</strong><span id="adminTotal">0</span></div>
+      <div class="row"><span>سبحان الله</span><span id="c_subhanallah">0</span></div>
+      <div class="row"><span>الحمد لله</span><span id="c_alhamdulillah">0</span></div>
+      <div class="row"><span>الله أكبر</span><span id="c_allahu_akbar">0</span></div>
+      <div class="row"><span>أستغفر الله العظيم</span><span id="c_istighfar">0</span></div>
+      <button id="logoutBtn" class="secondary" type="button">تسجيل الخروج</button>
+    </div>
+  </section>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDzo5g_Pns2BEXo6hzoANo9pE0GTdNM1YY",
+      authDomain: "sadaqah-jariyah-fcdd3.firebaseapp.com",
+      projectId: "sadaqah-jariyah-fcdd3",
+      storageBucket: "sadaqah-jariyah-fcdd3.firebasestorage.app",
+      messagingSenderId: "129391085473",
+      appId: "1:129391085473:web:e3ce12472406b42195ede0",
+      measurementId: "G-5XGF6XQ563"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const loginBox = document.getElementById("loginBox");
+    const dashboardBox = document.getElementById("dashboardBox");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const loginMsg = document.getElementById("loginMsg");
+
+    let unsubscribeStats = null;
+
+    loginBtn.addEventListener("click", async () => {
+      loginMsg.textContent = "";
+      const email = document.getElementById("emailInput").value.trim();
+      const pass = document.getElementById("passwordInput").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        loginMsg.textContent = "بيانات الدخول غير صحيحة أو الحساب غير مفعّل.";
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      await signOut(auth);
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (unsubscribeStats) {
+        unsubscribeStats();
+        unsubscribeStats = null;
+      }
+      if (!user) {
+        loginBox.classList.remove("hidden");
+        dashboardBox.classList.add("hidden");
+        return;
+      }
+      loginBox.classList.add("hidden");
+      dashboardBox.classList.remove("hidden");
+
+      unsubscribeStats = onSnapshot(collection(db, "stats"), (snap) => {
+        const map = {};
+        snap.forEach((d) => { map[d.id] = Number(d.data().count || 0); });
+        document.getElementById("adminTotal").textContent = (map.total || 0).toLocaleString("ar");
+        document.getElementById("c_subhanallah").textContent = (map.subhanallah || 0).toLocaleString("ar");
+        document.getElementById("c_alhamdulillah").textContent = (map.alhamdulillah || 0).toLocaleString("ar");
+        document.getElementById("c_allahu_akbar").textContent = (map.allahu_akbar || 0).toLocaleString("ar");
+        document.getElementById("c_istighfar").textContent = (map.istighfar || 0).toLocaleString("ar");
+      });
+    });
+  </script>
+</body>
+</html>
