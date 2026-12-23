@@ -1,1 +1,1 @@
-# sadaqah-jariyah
+# sadaqah jariyah
